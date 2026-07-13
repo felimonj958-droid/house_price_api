@@ -1,0 +1,120 @@
+# House Price Prediction API
+
+A FastAPI service that serves a trained Random Forest regression model to predict US apartment/house prices from property features.
+
+## Overview
+
+The API loads a pre-trained `RandomForestRegressor` at startup and exposes REST endpoints for health checks, model metadata, and single-property price predictions.
+
+- **Framework:** FastAPI + Uvicorn
+- **Model:** scikit-learn `RandomForestRegressor` (serialized with `joblib`)
+- **Model version:** 1.0.0, trained 2025-11-17
+- **Validation RMSE:** 15,928.86
+- **scikit-learn (training):** 1.5.1 — pin this version to load `model.pkl` without a version-mismatch warning
+
+## Project Structure
+
+```
+house_price_api/
+├── main.py                 # FastAPI app + route definitions
+├── api.py                  # model loading, inference, and health-check logic
+├── schemas.py              # Pydantic request/response models
+├── model.pkl               # trained RandomForestRegressor (joblib)
+├── model_metadata.json     # feature list, model type, version, RMSE
+├── requirements.txt        # pinned dependencies
+└── tests/                  # pytest endpoint + inference tests
+    ├── conftest.py         # TestClient + payload fixtures
+    └── test_api.py         # root/health/model-info/predict coverage
+```
+
+## Features Used by the Model (13 total)
+
+`total_images, beds, baths, area, latitude, longitude, garden, garage, new_construction, pool, terrace, air_conditioning, parking`
+
+Feature order and names are read directly from `model_metadata.json` at inference time, so the API and the trained model stay in sync even if the feature set changes.
+
+## Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/` | API name, version, and endpoint list |
+| GET | `/health` | Service health — reports whether model + metadata loaded successfully |
+| GET | `/model/info` | Returns model metadata (type, version, features, RMSE, training date) |
+| POST | `/predict` | Accepts the 13 property features and returns a predicted price |
+| GET | `/docs` | Auto-generated interactive Swagger UI (from FastAPI) |
+
+### Example request
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "total_images": 12,
+    "beds": 3,
+    "baths": 2,
+    "area": 1450,
+    "latitude": 34.05,
+    "longitude": -118.25,
+    "garden": 0,
+    "garage": 1,
+    "new_construction": 0,
+    "pool": 0,
+    "terrace": 1,
+    "air_conditioning": 1,
+    "parking": 1
+  }'
+```
+
+### Example response
+
+```json
+{
+  "predicted_price": 412500.00,
+  "currency": "USD",
+  "model_version": "1.0.0"
+}
+```
+
+## Design Notes
+
+- The model and metadata are loaded once at startup (`@app.on_event("startup")`) rather than per-request, so inference stays fast.
+- `/health` distinguishes between `healthy`, `degraded` (only one of model/metadata loaded), and `unhealthy` — useful for container orchestration liveness checks.
+- Feature values are pulled from the request in the exact order defined by `model_metadata.json["features"]`, which avoids silent misalignment if the schema is reordered.
+
+## Setup
+
+```bash
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+uvicorn main:app --reload
+# API available at http://localhost:8000, interactive docs at http://localhost:8000/docs
+```
+
+## Testing
+
+```bash
+pip install -r requirements.txt   # includes pytest + httpx
+pytest -q
+```
+
+The suite (`tests/test_api.py`) covers the root, `/health`, `/model/info`, and
+`/predict` endpoints, verifies metadata consistency (13 features, RMSE, model
+type), checks prediction determinism, and exercises Pydantic validation
+(missing fields, out-of-range values, wrong types → HTTP 422).
+
+## Housekeeping
+
+Resolved during the 2026-07 finalization pass:
+
+- Removed the stray virtual environments (`venv/`, `venve/`, `source/`), `__pycache__/`, `.DS_Store` files, and the nested `house_price_api_submit_v1.zip`; `.gitignore` now covers all of these.
+- Added `requirements.txt` with pinned versions (note: `scikit-learn==1.5.1`, matching the version `model.pkl` was trained with).
+- Added input-validation and integration tests under `tests/`.
+- Initialized git version control.
+
+## Next Steps
+
+- Containerize with a Dockerfile for consistent deployment
+- Log prediction requests for drift monitoring (ties in well with the monitoring approach used in `adult-census-mlops`)
+- Migrate the deprecated `@app.on_event("startup")` hook to FastAPI `lifespan` handlers, and `request.dict()` to `request.model_dump()` (Pydantic v2)
