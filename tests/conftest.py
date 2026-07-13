@@ -15,8 +15,8 @@ from main import app  # noqa: E402
 def client():
     """TestClient that triggers FastAPI startup/shutdown events.
 
-    Using the client as a context manager runs the @app.on_event(\"startup\")
-    hook, so the model and metadata are loaded before any request is made.
+    Using the client as a context manager runs the FastAPI lifespan handler,
+    so the model and metadata are loaded before any request is made.
     """
     with TestClient(app) as c:
         yield c

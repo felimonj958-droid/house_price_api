@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from schemas import (
     HousePredictionRequest,
@@ -12,21 +14,25 @@ from api import (
     check_health,
 )
 
+# Load the model + metadata once at startup, using the modern lifespan API
+# (replaces the deprecated @app.on_event("startup") hook).
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("Starting up, loading model and metadata...")
+    success = load_model_and_metadata()
+    if not success:
+        print("WARNING: Failed to load model at startup")
+    yield
+    # (no shutdown logic needed)
+
+
 # Create FastAPI application
 app = FastAPI(
     title="House Price Prediction API",
     description="Machine learning service for predicting US apartment prices based on 13 features",
     version="1.0.0",
+    lifespan=lifespan,
 )
-
-# Load model at startup
-@app.on_event("startup")
-async def startup_event():
-    """Load model and metadata when the service starts"""
-    print("Starting up, loading model and metadata...")
-    success = load_model_and_metadata()
-    if not success:
-        print("WARNING: Failed to load model at startup")
 
 
 # Health check endpoint
@@ -60,8 +66,8 @@ async def predict(request: HousePredictionRequest):
     Predict house price based on property features.
     """
     try:
-        # Convert request to dictionary
-        features_dict = request.dict()
+        # Convert request to dictionary (Pydantic v2: model_dump replaces .dict())
+        features_dict = request.model_dump()
 
         # Make prediction
         predicted_price = make_prediction(features_dict)

@@ -77,7 +77,7 @@ curl -X POST http://localhost:8000/predict \
 
 ## Design Notes
 
-- The model and metadata are loaded once at startup (`@app.on_event("startup")`) rather than per-request, so inference stays fast.
+- The model and metadata are loaded once at startup (via a FastAPI `lifespan` handler) rather than per-request, so inference stays fast.
 - `/health` distinguishes between `healthy`, `degraded` (only one of model/metadata loaded), and `unhealthy` — useful for container orchestration liveness checks.
 - Feature values are pulled from the request in the exact order defined by `model_metadata.json["features"]`, which avoids silent misalignment if the schema is reordered.
 
@@ -117,4 +117,3 @@ Resolved during the 2026-07 finalization pass:
 
 - Containerize with a Dockerfile for consistent deployment
 - Log prediction requests for drift monitoring (ties in well with the monitoring approach used in `adult-census-mlops`)
-- Migrate the deprecated `@app.on_event("startup")` hook to FastAPI `lifespan` handlers, and `request.dict()` to `request.model_dump()` (Pydantic v2)
