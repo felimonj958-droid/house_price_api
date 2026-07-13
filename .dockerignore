@@ -1,0 +1,30 @@
+# Version control
+.git
+.gitignore
+
+# Virtual environments
+venv/
+venve/
+source/
+.venv/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Tests + CI (not needed in the runtime image)
+tests/
+.github/
+
+# Local helper scripts
+finalize.sh
+commit_changes.sh
+*.sh
+
+# Packaging / OS cruft
+*.zip
+.DS_Store
+
+# Docs (optional in image)
+README.md

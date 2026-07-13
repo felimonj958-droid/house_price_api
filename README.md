@@ -22,6 +22,9 @@ house_price_api/
 ├── model.pkl               # trained RandomForestRegressor (joblib)
 ├── model_metadata.json     # feature list, model type, version, RMSE
 ├── requirements.txt        # pinned dependencies
+├── Dockerfile              # container image (python:3.12-slim, non-root)
+├── .dockerignore           # keeps build context lean
+├── .github/workflows/      # GitHub Actions CI (pytest on push/PR)
 └── tests/                  # pytest endpoint + inference tests
     ├── conftest.py         # TestClient + payload fixtures
     └── test_api.py         # root/health/model-info/predict coverage
@@ -104,6 +107,21 @@ The suite (`tests/test_api.py`) covers the root, `/health`, `/model/info`, and
 type), checks prediction determinism, and exercises Pydantic validation
 (missing fields, out-of-range values, wrong types → HTTP 422).
 
+## Docker
+
+```bash
+# Build
+docker build -t house-price-api .
+
+# Run (maps container port 8000 to host 8000)
+docker run --rm -p 8000:8000 house-price-api
+# API at http://localhost:8000, docs at http://localhost:8000/docs
+```
+
+The image is based on `python:3.12-slim` (matching the scikit-learn 1.5.1 pin),
+runs as a non-root user, and includes a `HEALTHCHECK` that polls `/health`.
+`docker ps` will show the container as `healthy` once the model has loaded.
+
 ## Housekeeping
 
 Resolved during the 2026-07 finalization pass:
@@ -115,5 +133,5 @@ Resolved during the 2026-07 finalization pass:
 
 ## Next Steps
 
-- Containerize with a Dockerfile for consistent deployment
 - Log prediction requests for drift monitoring (ties in well with the monitoring approach used in `adult-census-mlops`)
+- Publish the image to a registry (GHCR / Docker Hub) and add a build-and-push CI job
