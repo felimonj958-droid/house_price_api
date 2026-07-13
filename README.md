@@ -1,5 +1,7 @@
 # House Price Prediction API
 
+[![CI](https://github.com/felimonj958-droid/house_price_api/actions/workflows/ci.yml/badge.svg)](https://github.com/felimonj958-droid/house_price_api/actions/workflows/ci.yml)
+
 A FastAPI service that serves a trained Random Forest regression model to predict US apartment/house prices from property features.
 
 ## Overview
